@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<title>Post Import · UNDEROOM</title>
+<link rel="preconnect" href="https://cdn-file.hyperos.mi.com" crossorigin>
+<link rel="stylesheet" href="/misans.css">
+<link rel="stylesheet" href="/import-v3.css?v=selection-1">
+
+</head>
+<body>
+<header class="site-header"><div class="header-inner"><a class="wordmark" href="/">UNDEROOM</a><span class="state" id="connection">示例模式</span></div></header>
+<main>
+<section class="hero" data-enter>
+  <h1>Post Import</h1>
+  <p class="muted">导入 Instagram、Threads 和 X 公开帖子的原文、图片与视频。</p>
+</section>
+<div class="workbench">
+<section id="batch" aria-label="帖子提取">
+  <form id="batch-form" novalidate>
+    <label for="batch-links">帖子链接 · 自动识别，最多 20 条</label>
+    <div class="link-composer">
+      <ul id="batch-tags" class="link-tags" aria-label="已添加的帖子链接"></ul>
+      <textarea id="batch-links" rows="2" spellcheck="false" maxlength="42000" placeholder="粘贴一条或多条帖子链接" aria-describedby="batch-help"></textarea>
+    </div>
+    <div class="bar"><p id="batch-help" class="muted">可直接粘贴含链接的文字、空格或多行内容。同一批次的重复链接只处理一次，Apify 可能对每条提取计费。</p>
+      <div class="actions"><button id="batch-sample" type="button">试用示例</button><button id="batch-start" class="primary" type="submit">开始提取</button><button id="batch-stop" type="button" hidden>暂停后续</button></div>
+    </div>
+  </form>
+  <p id="batch-status" class="notice" role="status" aria-live="polite" hidden></p>
+</section>
+<p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+<details id="config">
+<summary>连接 Apify · 用于真实提取</summary>
+<p class="muted">填入 <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Apify API Token</a>，再点「开始提取」。凭证只保留在此标签页内存，提取时直接发给 Apify，刷新即清空。运行可能计费。</p>
+<div class="inputbar"><input id="token" type="password" placeholder="粘贴 Apify API Token" autocomplete="off" aria-label="Apify API Token" spellcheck="false"><button id="connect" type="button">启用提取</button><button id="disconnect" type="button" hidden>移除</button></div>
+</details>
+<details id="history">
+  <summary>最近 5 次提取 <span class="muted history-count" id="history-count"></span></summary>
+  <p class="muted history-note">只保存在当前浏览器，不上传，不含 Apify Token。</p>
+  <p id="history-empty" class="muted history-note" hidden>开始提取后，帖子链接会出现在这里。</p>
+  <p id="history-status" class="notice" role="status" hidden></p>
+  <ol id="history-list" class="history-list"></ol>
+  <div id="package-history" hidden>
+    <h2>最近 5 个导入包</h2>
+    <ol id="package-list" class="history-list"></ol>
+  </div>
+</details>
+</div>
+<section id="batch-results" hidden>
+  <div class="bar"><h2>提取结果</h2><div class="actions"><button id="batch-retry" type="button" hidden>重试失败 / 继续</button><button id="batch-bundle" class="primary" type="button" disabled>生成 UNDEROOM 导入包</button><button id="batch-export" type="button" disabled>导出全部 JSON</button></div></div>
+  <p class="muted selection-hint">结果会保留在当前浏览器。勾选任意批次的帖子，再一起生成导入包。</p>
+  <div class="selection-bar">
+    <label class="post-choice"><input type="checkbox" id="select-all">全选</label>
+    <span id="selection-count" class="muted" role="status">已选 0 条</span>
+  </div>
+  <p id="bundle-status" class="notice" role="status" hidden></p>
+  <ol class="batch-list" id="batch-list"></ol>
+</section>
+<noscript><p class="notice error">网页脚本未运行。请在浏览器中打开此网页，并启用 JavaScript。</p></noscript>
+<section id="result" hidden>
+  <div class="bar"><div class="eyebrow" id="result-label">提取结果</div><div class="actions"><a class="button" id="source" target="_blank" rel="noopener noreferrer">打开原帖</a><button id="export" type="button">导出 JSON</button></div></div>
+  <div class="grid">
+    <section class="panel"><div class="panel-head bar"><h2>素材</h2><span id="count" class="mono muted"></span></div><div class="panel-body media" id="media"></div></section>
+    <section class="panel"><div class="panel-head bar"><h2>原文与署名</h2><button id="copy" type="button">复制文案</button></div>
+      <div class="panel-body"><p class="caption" id="caption"></p><div class="meta">
+        <label>发帖账号<input id="author" readonly></label>
+        <label>原作品创作者 · 手动核对<input id="creator" placeholder="如为转载，填写原作者" maxlength="200"></label>
+        <label>发帖时间<input id="date" readonly></label>
+      </div></div>
+    </section>
+  </div>
+</section>
+<footer><span>只提取所选公开帖子。媒体链接可能失效；转载前请确认授权。</span><details><summary>关于数据与设置</summary><p>连接 Apify 后，提取时会把所选链接发送给 Apify，运行可能计费。仅支持帖子原文，不含图片 OCR、视频字幕、评论或连续串文。</p><p>本站使用小米 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">MiSans 字体</a>。</p></details></footer>
+</main>
+<script src="/import-v4.js?v=selection-1" defer></script>
+</body>
+</html>
