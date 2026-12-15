@@ -2,7 +2,7 @@
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 
 const routes = {};
-for (const [path, type] of [['index.html','text/html'], ['import-v4.js','text/javascript'],
+for (const [path, type] of [['index.html','text/html'], ['favicon.svg','image/svg+xml'], ['import-v4.js','text/javascript'],
                              ['import-v3.css','text/css'], ['misans.css','text/css'], ['import-v2.css','text/css']]) {
   routes[path === 'index.html' ? '/' : '/' + path] = [type, await readFile('dist/' + path, 'utf8')];
 }

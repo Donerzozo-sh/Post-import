@@ -169,7 +169,10 @@ const BATCH_LIMIT=20;
 let jobs=[], batchRunning=false, batchPaused=false, selectedJob=null;
 const collected=new Map();
 const dataKey=data=>data.platform+':'+data.id;
-const resultJobs=()=>[...collected.values(), ...jobs.filter(j=>j.example||j.state!=='success')];
+const resultJobs=()=>[
+  ...jobs.filter(j=>j.example||j.state!=='success'),
+  ...[...collected.values()].sort((a,b)=>String(b.data.extractedAt||'').localeCompare(String(a.data.extractedAt||'')))
+];
 function batchMessage(message='',error=false){
   const status=$('batch-status');status.textContent=message;status.hidden=!message;status.classList.toggle('error',error);
 }
@@ -300,7 +303,23 @@ function syncSelection(){
   const button=$('batch-bundle');
   button.disabled=bundleRunning||batchRunning||!count;
   button.textContent=bundleRunning?'正在生成…':count?'生成 UNDEROOM 导入包（'+count+'）':'生成 UNDEROOM 导入包';
+  $('batch-delete').disabled=bundleRunning||batchRunning||!count;
+  $('batch-delete').textContent=count?'删除所选（'+count+'）':'删除所选';
 }
+$('batch-delete').onclick=async()=>{
+  const selected=selectedResults();
+  if(batchRunning||bundleRunning||!selected.length)return;
+  if(!confirm('确定删除选中的 '+selected.length+' 条提取结果？'))return;
+  try{
+    await historyTx(['results'],'readwrite',tx=>{
+      const store=tx.objectStore('results');
+      for(const job of selected)store.delete(dataKey(job.data));
+    });
+    for(const job of selected)collected.delete(dataKey(job.data));
+    if(selected.includes(selectedJob)){selectedJob=null;clear();}
+    paintJobs();
+  }catch{historyNote('没能删除所选结果，请重试。',true);}
+};
 $('select-all').onchange=event=>{
   const checked=event.target.checked, changed=[];
   for(const job of collected.values())if(Boolean(job.checked)!==checked){job.checked=checked;changed.push(job);}

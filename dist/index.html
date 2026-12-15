@@ -7,6 +7,7 @@
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <title>Post Import · UNDEROOM</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://cdn-file.hyperos.mi.com" crossorigin>
 <link rel="stylesheet" href="/misans.css">
 <link rel="stylesheet" href="/import-v3.css?v=selection-1">
@@ -52,7 +53,7 @@
 </details>
 </div>
 <section id="batch-results" hidden>
-  <div class="bar"><h2>提取结果</h2><div class="actions"><button id="batch-retry" type="button" hidden>重试失败 / 继续</button><button id="batch-bundle" class="primary" type="button" disabled>生成 UNDEROOM 导入包</button><button id="batch-export" type="button" disabled>导出全部 JSON</button></div></div>
+  <div class="bar"><h2>提取结果</h2><div class="actions"><button id="batch-retry" type="button" hidden>重试失败 / 继续</button><button id="batch-bundle" class="primary" type="button" disabled>生成 UNDEROOM 导入包</button><button id="batch-export" type="button" disabled>导出全部 JSON</button><button id="batch-delete" type="button" disabled>删除所选</button></div></div>
   <p class="muted selection-hint">结果会保留在当前浏览器。勾选任意批次的帖子，再一起生成导入包。</p>
   <div class="selection-bar">
     <label class="post-choice"><input type="checkbox" id="select-all">全选</label>
@@ -77,6 +78,6 @@
 </section>
 <footer><span>只提取所选公开帖子。媒体链接可能失效；转载前请确认授权。</span><details><summary>关于数据与设置</summary><p>连接 Apify 后，提取时会把所选链接发送给 Apify，运行可能计费。仅支持帖子原文，不含图片 OCR、视频字幕、评论或连续串文。</p><p>本站使用小米 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">MiSans 字体</a>。</p></details></footer>
 </main>
-<script src="/import-v4.js?v=selection-1" defer></script>
+<script src="/import-v4.js?v=selection-2" defer></script>
 </body>
 </html>
