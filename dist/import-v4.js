@@ -184,16 +184,15 @@ async function getFFmpeg(){
   if(ffmpegInstance)return ffmpegInstance;
   if(ffmpegLoading)return ffmpegLoading;
   ffmpegLoading=(async()=>{
-    const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([
-      import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
-      import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js')
+    const [{FFmpeg},{fetchFile}]=await Promise.all([
+      import('./vendor/ffmpeg/lib/index.js'),
+      import('./vendor/ffmpeg/util/index.js')
     ]);
     const ffmpeg=new FFmpeg();
-    const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+    const base=new URL('./vendor/ffmpeg/core/',document.baseURI).href.replace(/\/$/,'');
     await ffmpeg.load({
-      coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
-      wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm'),
-      workerURL:await toBlobURL(base+'/ffmpeg-core.worker.js','text/javascript')
+      coreURL:base+'/ffmpeg-core.js',
+      wasmURL:base+'/ffmpeg-core.wasm'
     });
     ffmpegInstance={ffmpeg,fetchFile};
     return ffmpegInstance;
