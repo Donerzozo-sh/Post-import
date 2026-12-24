@@ -194,7 +194,9 @@ async function getFFmpeg(){
       coreURL:base+'/ffmpeg-core.js',
       wasmURL:base+'/ffmpeg-core.wasm'
     });
-    ffmpegInstance={ffmpeg,fetchFile};
+    const logs=[];
+    ffmpeg.on('log',({message})=>{logs.push(message);if(logs.length>80)logs.shift();});
+    ffmpegInstance={ffmpeg,fetchFile,logs};
     return ffmpegInstance;
   })();
   try{return await ffmpegLoading;}finally{ffmpegLoading=null;}
@@ -204,7 +206,8 @@ async function mergeVideos(){
   if(mergeRunning||items.length<2)return;
   mergeRunning=true;updateMergeButton();mergeMessage('正在加载视频处理模块…');
   try{
-    const {ffmpeg,fetchFile}=await getFFmpeg();
+    const {ffmpeg,fetchFile,logs}=await getFFmpeg();
+    logs.length=0;
     const names=[];
     for(const [index,item] of items.entries()){
       mergeMessage('正在读取视频 '+(index+1)+' / '+items.length+'…');
@@ -214,16 +217,25 @@ async function mergeVideos(){
     }
     await ffmpeg.writeFile('concat.txt',new TextEncoder().encode(names.map(name=>"file '"+name+"'").join('\n')));
     mergeMessage('正在合并并压缩为 MP4…');
-    const code=await ffmpeg.exec(['-f','concat','-safe','0','-i','concat.txt','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','merged.mp4']);
-    if(code!==0)throw Error('视频编码失败，请确认视频格式一致。');
+    let code=await ffmpeg.exec(['-fflags','+genpts','-f','concat','-safe','0','-i','concat.txt','-vsync','vfr','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','merged.mp4']);
+    let silentFallback=false;
+    if(code!==0){
+      logs.length=0;
+      const filters=items.map((_,index)=>`[${index}:v:0]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS[v${index}]`).join(';')+';'+items.map((_,index)=>`[v${index}]`).join('')+`concat=n=${items.length}:v=1:a=0[outv]`;
+      const inputs=names.flatMap(name=>['-i',name]);
+      code=await ffmpeg.exec([...inputs,'-filter_complex',filters,'-map','[outv]','-an','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-movflags','+faststart','merged.mp4']);
+      silentFallback=code===0;
+    }
+    if(code!==0)throw Error('视频编码失败：'+logs.slice(-3).join(' ').slice(-500));
     const output=await ffmpeg.readFile('merged.mp4');
     const url=URL.createObjectURL(new Blob([output],{type:'video/mp4'}));
     const link=document.createElement('a');link.href=url;link.download='underoom-merged-'+new Date().toISOString().slice(0,10)+'.mp4';document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
-    mergeMessage('合并完成，MP4 已开始下载。');
+    mergeMessage(silentFallback?'合并完成，已使用兼容模式导出无音频 MP4。':'合并完成，MP4 已开始下载。');
     for(const name of [...names,'concat.txt','merged.mp4']){try{await ffmpeg.deleteFile(name);}catch{}}
   }catch(error){
-    mergeMessage(error instanceof TypeError?'视频地址无法被浏览器读取，可能是跨域限制。':(error.message||'视频合并失败。'),true);
+    const detail=error instanceof TypeError?'视频地址无法被浏览器读取，可能是跨域限制。':(error.message||'未知错误');
+    mergeMessage('视频合并失败：'+detail,true);
   }finally{mergeRunning=false;updateMergeButton();}
 }
 $('merge-videos').onclick=mergeVideos;
