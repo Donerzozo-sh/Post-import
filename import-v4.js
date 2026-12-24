@@ -82,6 +82,8 @@ let localConnected=false;
 let mergeRunning=false;
 let ffmpegInstance=null;
 let ffmpegLoading=null;
+let mergedVideoBlob=null;
+let mergedVideoName='';
 const isLocalHttp=location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname);
 const isGitHubPages=location.hostname.endsWith('.github.io');
 function updateState(){
@@ -126,10 +128,13 @@ function dateLabel(v){const d=new Date(v);return v&&!Number.isNaN(+d)?new Intl.D
 function videoItems(){return current?.data?.media?.filter(item=>item.type==='video')||[];}
 function updateMergeButton(){
   const button=$('merge-videos');
+  const exportButton=$('export-merged-video');
   const enabled=!current?.example&&videoItems().length>1;
   button.hidden=!enabled;
   button.disabled=!enabled||Boolean(mergeRunning);
   button.textContent=mergeRunning?'正在合并…':'合并视频';
+  exportButton.hidden=!mergedVideoBlob;
+  exportButton.disabled=!mergedVideoBlob;
 }
 function moveVideo(index,direction){
   if(!current)return;
@@ -143,6 +148,7 @@ function moveVideo(index,direction){
   $('creator').value=selectedJob?.creator||'';
 }
 function render(data,example=false){
+  mergedVideoBlob=null;mergedVideoName='';
   current={data,example};
   $('result-label').textContent=example?'示例数据 · 非真实提取':data.platform.toUpperCase();
   $('result').hidden=false;
@@ -182,8 +188,9 @@ function mergeMessage(value='',error=false){
 }
 function mergeErrorText(error){
   if(error instanceof Error)return error.message||error.name;
+  if(error&&typeof error.message==='string')return error.message;
   if(typeof error==='string')return error;
-  try{return JSON.stringify(error);}catch{return String(error);}
+  try{const json=JSON.stringify(error);return json||String(error);}catch{return String(error);}
 }
 async function getFFmpeg(){
   if(ffmpegInstance)return ffmpegInstance;
@@ -210,6 +217,7 @@ async function getFFmpeg(){
 async function mergeVideos(){
   const items=videoItems();
   if(mergeRunning||items.length<2)return;
+  mergedVideoBlob=null;mergedVideoName='';
   mergeRunning=true;updateMergeButton();mergeMessage('正在加载视频处理模块…');
   let phase='加载视频处理模块';
   let names=[];
@@ -240,10 +248,10 @@ async function mergeVideos(){
     if(code!==0)throw Error('视频拼接失败：'+logs.slice(-3).join(' ').slice(-500));
     phase='准备下载文件';
     const output=await ffmpeg.readFile('merged.mp4');
-    const url=URL.createObjectURL(new Blob([output],{type:'video/mp4'}));
-    const link=document.createElement('a');link.href=url;link.download='underoom-merged-'+new Date().toISOString().slice(0,10)+'.mp4';document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),2000);
-    mergeMessage('合并完成，MP4 已开始下载。');
+    mergedVideoBlob=new Blob([output],{type:'video/mp4'});
+    mergedVideoName='underoom-merged-'+new Date().toISOString().slice(0,10)+'.mp4';
+    updateMergeButton();
+    mergeMessage('合并完成，请点击“一键导出视频”下载 MP4。');
   }catch(error){
     const detail=error instanceof TypeError?'视频地址无法被浏览器读取，可能是跨域限制。':mergeErrorText(error);
     const logDetail=ffmpegInstance?.logs?.slice(-3).join(' ').slice(-500);
@@ -257,6 +265,12 @@ async function mergeVideos(){
   }
 }
 $('merge-videos').onclick=mergeVideos;
+$('export-merged-video').onclick=()=>{
+  if(!mergedVideoBlob)return;
+  const url=URL.createObjectURL(mergedVideoBlob);
+  const link=document.createElement('a');link.href=url;link.download=mergedVideoName||'underoom-merged.mp4';document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
 const palette=['#c5db63','#e36742','#8685d6'];
 function svg(n,color){
   return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800"><rect width="800" height="800" fill="'+color+'"/><g fill="none" stroke="#1a1a18" stroke-width="2"><circle cx="400" cy="385" r="'+(180+n*35)+'"/><circle cx="400" cy="385" r="138"/><path d="M0 385h800M400 0v800"/></g><text x="45" y="730" font-size="56" font-family="monospace" fill="#1a1a18">FORM / 0'+n+'</text></svg>');
@@ -458,7 +472,14 @@ function paintJobs(){
     choice.append(box);row.append(choice);
     const info=document.createElement('div');info.className='batch-info';
     const title=document.createElement('strong');title.className='batch-title';title.textContent=(i+1)+'. '+rowLabel(job);title.title=rowLabel(job);
-    const note=document.createElement('span');note.className='batch-note';note.textContent=job.error||job.warnings?.join(' ')||(job.data?(job.data.media.length+' 个素材'+(job.data.warnings?.length?' · '+job.data.warnings.join(' '):'')):job.post?.platform||'');note.title=note.textContent;
+    const note=document.createElement('span');note.className='batch-note';
+    const resultNote=job.data?(job.data.media.length+' 个素材'+(job.data.warnings?.length?' · '+job.data.warnings.join(' '):'')):'';
+    note.textContent=job.error||job.warnings?.join(' ')||resultNote||job.post?.platform||'';
+    if(job.data){
+      const videoCount=job.data.media.filter(item=>item.type==='video').length;
+      if(videoCount>1){const videoNote=document.createElement('span');videoNote.className='batch-video-count';videoNote.textContent=' · '+videoCount+' 个视频';note.append(videoNote);}
+    }
+    note.title=note.textContent;
     info.append(title,note);
     const state=document.createElement('span');state.className='batch-state';state.textContent=job.example?'示例':labels[job.state];row.append(info,state);
     if(job.state==='success'){
