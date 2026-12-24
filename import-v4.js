@@ -581,9 +581,15 @@ function bundleMessage(message='',error=false){
   const node=$('bundle-status');
   node.hidden=!message;node.textContent=message;node.classList.toggle('error',error);
 }
+async function fetchBundleAsset(asset){
+  if(isGitHubPages){
+    return fetch(asset.url,{mode:'cors',credentials:'omit',signal:AbortSignal.timeout(90000)});
+  }
+  return fetch('/media-download',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url:asset.url}),signal:AbortSignal.timeout(90000)});
+}
 async function exportBundle(successful,report){
   if(bundleRunning || batchRunning || !successful.length)return;
-  if(isGitHubPages){report('GitHub Pages 静态版无法通过 Worker 下载媒体并生成 ZIP，请使用“导出全部 JSON”。',true);return;}
   setBundleBusy(true);report('正在生成导入包…');
   const posts=[],files=[],failed=[];
   let size=0;
@@ -595,10 +601,10 @@ async function exportBundle(successful,report){
         if(post.media.length>60)throw Error('单帖素材数量超过限制');
         for(const [slide,asset] of post.media.entries()){
           report('正在下载 '+(index+1)+' / '+successful.length+' 条 · 素材 '+(slide+1)+' / '+post.media.length);
-          const response=await fetch('/media-download',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({url:asset.url}),signal:AbortSignal.timeout(90000)});
+          const response=await fetchBundleAsset(asset);
           if(!response.ok)throw Error('第 '+(slide+1)+' 项素材下载失败');
-          const ext=supportedFiles[(response.headers.get('content-type')||'').split(';')[0].toLowerCase()];
+          const type=(response.headers.get('content-type')||'').split(';')[0].toLowerCase();
+          const ext=supportedFiles[type]||(asset.type==='video'?'mp4':'jpg');
           if(!ext)throw Error('素材格式不支持');
           const bytes=new Uint8Array(await response.arrayBuffer());
           postSize+=bytes.length;
@@ -611,7 +617,7 @@ async function exportBundle(successful,report){
         posts.push({url:post.sourceUrl,description:post.caption||'',byline:post.author||'',
           creator:job.creator||'',published_at:post.publishedAt||'',media});
         files.push(...staged);size+=postSize;
-      }catch(error){failed.push((post.sourceUrl||post.id)+' '+error.message);}
+      }catch(error){failed.push((post.sourceUrl||post.id)+' '+(isGitHubPages&&error instanceof TypeError?'媒体服务器拒绝跨域下载':error.message));}
     }
     if(!posts.length){report('没有可导出的帖子。'+failed.join('；'),true);return;}
     files.unshift({name:'manifest.json',bytes:new TextEncoder().encode(JSON.stringify({version:1,posts}))});
