@@ -7,14 +7,14 @@
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <title>Post Import · UNDEROOM</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="preconnect" href="https://cdn-file.hyperos.mi.com" crossorigin>
-<link rel="stylesheet" href="/misans.css">
-<link rel="stylesheet" href="/import-v3.css?v=selection-1">
+<link rel="stylesheet" href="./misans.css">
+<link rel="stylesheet" href="./import-v3.css?v=selection-1">
 
 </head>
 <body>
-<header class="site-header"><div class="header-inner"><a class="wordmark" href="/">UNDEROOM</a><span class="state" id="connection">示例模式</span></div></header>
+<header class="site-header"><div class="header-inner"><a class="wordmark" href="./">UNDEROOM</a><span class="state" id="connection">示例模式</span></div></header>
 <main>
 <section class="hero" data-enter>
   <h1>Post Import</h1>
@@ -66,7 +66,7 @@
 <section id="result" hidden>
   <div class="bar"><div class="eyebrow" id="result-label">提取结果</div><div class="actions"><a class="button" id="source" target="_blank" rel="noopener noreferrer">打开原帖</a><button id="export" type="button">导出 JSON</button></div></div>
   <div class="grid">
-    <section class="panel"><div class="panel-head bar"><h2>素材</h2><span id="count" class="mono muted"></span></div><div class="panel-body media" id="media"></div></section>
+    <section class="panel"><div class="panel-head bar"><h2>素材</h2><div class="actions"><span id="count" class="mono muted"></span><button id="merge-videos" class="primary" type="button" hidden>合并视频</button></div></div><div class="panel-body media" id="media"></div><p id="merge-status" class="notice" role="status" hidden></p></section>
     <section class="panel"><div class="panel-head bar"><h2>原文与署名</h2><button id="copy" type="button">复制文案</button></div>
       <div class="panel-body"><p class="caption" id="caption"></p><div class="meta">
         <label>发帖账号<input id="author" readonly></label>
@@ -78,6 +78,6 @@
 </section>
 <footer><span>只提取所选公开帖子。媒体链接可能失效；转载前请确认授权。</span><details><summary>关于数据与设置</summary><p>连接 Apify 后，提取时会把所选链接发送给 Apify，运行可能计费。仅支持帖子原文，不含图片 OCR、视频字幕、评论或连续串文。</p><p>本站使用小米 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">MiSans 字体</a>。</p></details></footer>
 </main>
-<script src="/import-v4.js?v=selection-2" defer></script>
+<script src="./import-v4.js?v=selection-2" defer></script>
 </body>
 </html>

@@ -79,7 +79,11 @@ const $=id=>document.getElementById(id);
 let current=null;
 let token='';
 let localConnected=false;
+let mergeRunning=false;
+let ffmpegInstance=null;
+let ffmpegLoading=null;
 const isLocalHttp=location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname);
+const isGitHubPages=location.hostname.endsWith('.github.io');
 function updateState(){
   $('connection').textContent=(localConnected||token)?'提取已配置':'预览模式';
   $('connection').classList.toggle('live',Boolean(localConnected||token));
@@ -116,9 +120,28 @@ async function extract(post){
   return data;
 }
 function msg(value='',error=false){const el=$('notice');el.hidden=!value;el.textContent=value;el.classList.toggle('error',error);}
-function clear(){current=null;$('result').hidden=true;msg();}
+function clear(){current=null;$('result').hidden=true;msg();updateMergeButton();}
 function sourceLink(el,url){el.href=url;}
 function dateLabel(v){const d=new Date(v);return v&&!Number.isNaN(+d)?new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'}).format(d):'未返回';}
+function videoItems(){return current?.data?.media?.filter(item=>item.type==='video')||[];}
+function updateMergeButton(){
+  const button=$('merge-videos');
+  const enabled=!current?.example&&videoItems().length>1;
+  button.hidden=!enabled;
+  button.disabled=!enabled||Boolean(mergeRunning);
+  button.textContent=mergeRunning?'正在合并…':'合并视频';
+}
+function moveVideo(index,direction){
+  if(!current)return;
+  const media=current.data.media, videoIndexes=media.map((item,i)=>item.type==='video'?i:-1).filter(i=>i>=0);
+  const position=videoIndexes.indexOf(index), next=position+direction;
+  if(position<0||next<0||next>=videoIndexes.length)return;
+  const target=videoIndexes[next];
+  [media[index],media[target]]=[media[target],media[index]];
+  saveCreator();
+  render(current.data,current.example);
+  $('creator').value=selectedJob?.creator||'';
+}
 function render(data,example=false){
   current={data,example};
   $('result-label').textContent=example?'示例数据 · 非真实提取':data.platform.toUpperCase();
@@ -143,10 +166,68 @@ function render(data,example=false){
     el.onerror=()=>{const note=document.createElement('span');note.textContent='预览不可用';note.className='muted';wrapper.replaceChildren(note);};
     el.src=item.url;wrapper.append(el);desc.append(label);
     if(!example){const a=document.createElement('a');a.target='_blank';a.rel='noopener noreferrer';a.href=item.url;a.textContent='打开素材';desc.append(a);}
+    if(vid&&!example&&data.media.filter(entry=>entry.type==='video').length>1){
+      const controls=document.createElement('span');controls.className='media-order';
+      const up=document.createElement('button');up.type='button';up.className='quiet';up.textContent='上移';up.disabled=data.media.slice(0,i).filter(entry=>entry.type==='video').length===0;up.onclick=()=>moveVideo(i,-1);
+      const down=document.createElement('button');down.type='button';down.className='quiet';down.textContent='下移';down.disabled=data.media.slice(i+1).filter(entry=>entry.type==='video').length===0;down.onclick=()=>moveVideo(i,1);
+      controls.append(up,down);desc.append(controls);
+    }
     f.append(wrapper,desc);list.append(f);
   });
   if(data.warnings?.length) msg(data.warnings.join(' '));
+  updateMergeButton();
 }
+function mergeMessage(value='',error=false){
+  const node=$('merge-status');node.hidden=!value;node.textContent=value;node.classList.toggle('error',error);
+}
+async function getFFmpeg(){
+  if(ffmpegInstance)return ffmpegInstance;
+  if(ffmpegLoading)return ffmpegLoading;
+  ffmpegLoading=(async()=>{
+    const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
+      import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js')
+    ]);
+    const ffmpeg=new FFmpeg();
+    const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+    await ffmpeg.load({
+      coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
+      wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm'),
+      workerURL:await toBlobURL(base+'/ffmpeg-core.worker.js','text/javascript')
+    });
+    ffmpegInstance={ffmpeg,fetchFile};
+    return ffmpegInstance;
+  })();
+  try{return await ffmpegLoading;}finally{ffmpegLoading=null;}
+}
+async function mergeVideos(){
+  const items=videoItems();
+  if(mergeRunning||items.length<2)return;
+  mergeRunning=true;updateMergeButton();mergeMessage('正在加载视频处理模块…');
+  try{
+    const {ffmpeg,fetchFile}=await getFFmpeg();
+    const names=[];
+    for(const [index,item] of items.entries()){
+      mergeMessage('正在读取视频 '+(index+1)+' / '+items.length+'…');
+      const name='input-'+index+'.mp4';
+      await ffmpeg.writeFile(name,await fetchFile(item.url));
+      names.push(name);
+    }
+    await ffmpeg.writeFile('concat.txt',new TextEncoder().encode(names.map(name=>"file '"+name+"'").join('\n')));
+    mergeMessage('正在合并并压缩为 MP4…');
+    const code=await ffmpeg.exec(['-f','concat','-safe','0','-i','concat.txt','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','merged.mp4']);
+    if(code!==0)throw Error('视频编码失败，请确认视频格式一致。');
+    const output=await ffmpeg.readFile('merged.mp4');
+    const url=URL.createObjectURL(new Blob([output],{type:'video/mp4'}));
+    const link=document.createElement('a');link.href=url;link.download='underoom-merged-'+new Date().toISOString().slice(0,10)+'.mp4';document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    mergeMessage('合并完成，MP4 已开始下载。');
+    for(const name of [...names,'concat.txt','merged.mp4']){try{await ffmpeg.deleteFile(name);}catch{}}
+  }catch(error){
+    mergeMessage(error instanceof TypeError?'视频地址无法被浏览器读取，可能是跨域限制。':(error.message||'视频合并失败。'),true);
+  }finally{mergeRunning=false;updateMergeButton();}
+}
+$('merge-videos').onclick=mergeVideos;
 const palette=['#c5db63','#e36742','#8685d6'];
 function svg(n,color){
   return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800"><rect width="800" height="800" fill="'+color+'"/><g fill="none" stroke="#1a1a18" stroke-width="2"><circle cx="400" cy="385" r="'+(180+n*35)+'"/><circle cx="400" cy="385" r="138"/><path d="M0 385h800M400 0v800"/></g><text x="45" y="730" font-size="56" font-family="monospace" fill="#1a1a18">FORM / 0'+n+'</text></svg>');
@@ -274,6 +355,7 @@ batchInput.addEventListener('change', () => {
 
 async function resolveBatchPost(post) {
   if (post.kind !== 'share') return post;
+  if (isGitHubPages) throw Error('GitHub Pages 静态版无法解析 Threads 分享链接，请打开分享链接后复制原帖地址。');
   const response = await fetch('/threads-link',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({url:post.url}),signal:AbortSignal.timeout(18000)});
   if (!response.ok) throw Error('无法解析 Threads 分享链接，请在 Threads 打开后复制原帖地址。');
@@ -288,6 +370,7 @@ function rowLabel(job){
   return job.post?.url||job.raw;
 }
 function inspectJob(job){
+  if(selectedJob===job&&!$('result').hidden){saveCreator();selectedJob=null;clear();paintJobs();return;}
   saveCreator();clear();selectedJob=job;render(job.data,Boolean(job.example));$('creator').value=job.creator||'';paintJobs();
   $('result').scrollIntoView({block:'start',behavior:'smooth'});
 }
@@ -350,7 +433,7 @@ function paintJobs(){
     info.append(title,note);
     const state=document.createElement('span');state.className='batch-state';state.textContent=job.example?'示例':labels[job.state];row.append(info,state);
     if(job.state==='success'){
-      const show=document.createElement('button');show.type='button';show.textContent='查看';show.setAttribute('aria-label','查看第 '+(i+1)+' 条');show.onclick=()=>inspectJob(job);row.append(show);
+      const show=document.createElement('button');show.type='button';const open=selectedJob===job&&!$('result').hidden;show.textContent=open?'关闭':'查看';show.setAttribute('aria-label',(open?'关闭':'查看')+'第 '+(i+1)+' 条');show.onclick=()=>inspectJob(job);row.append(show);
     }
     fragment.append(row);
   });
@@ -500,6 +583,7 @@ function bundleMessage(message='',error=false){
 }
 async function exportBundle(successful,report){
   if(bundleRunning || batchRunning || !successful.length)return;
+  if(isGitHubPages){report('GitHub Pages 静态版无法通过 Worker 下载媒体并生成 ZIP，请使用“导出全部 JSON”。',true);return;}
   setBundleBusy(true);report('正在生成导入包…');
   const posts=[],files=[],failed=[];
   let size=0;
