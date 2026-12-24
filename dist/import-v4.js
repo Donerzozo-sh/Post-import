@@ -203,8 +203,8 @@ async function getFFmpeg(){
     const ffmpeg=new FFmpeg();
     const base=new URL('./vendor/ffmpeg/core/',document.baseURI).href.replace(/\/$/,'');
     await ffmpeg.load({
-      coreURL:base+'/ffmpeg-core.js',
-      wasmURL:base+'/ffmpeg-core.wasm',
+      coreURL:base+'/ffmpeg-core.js?v=esm-1',
+      wasmURL:base+'/ffmpeg-core.wasm?v=esm-1',
       threads:1
     });
     const logs=[];
